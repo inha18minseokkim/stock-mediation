@@ -8,8 +8,10 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.kbank.convenience.stock.stock.mediation.client.impl.ListedStockServiceImpl
 import com.kbank.convenience.stock.stock.mediation.client.service.ListedStockService
 import com.kbank.convenience.stock.stock.mediation.logger
+import io.micrometer.observation.ObservationRegistry
 import lombok.extern.slf4j.Slf4j
 import org.slf4j.Logger
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.web.reactive.function.client.ClientRequest
@@ -22,6 +24,13 @@ import reactor.util.context.ContextView
 open class ApiClientConfig(
         val log: Logger = logger()
 ) {
+    // 생성자에 넣으면 CGLIB이 @Configuration 프록시 서브클래스를 만들 때 생성자 매칭에 문제가 생겨서
+    // (Kotlin 기본값 파라미터 + 신규 파라미터 조합에서 "No default constructor found") 필드 주입으로 뺐다.
+    // 우리가 직접 WebClient.Builder 빈을 정의하고 있어서 Boot의 WebClientAutoConfiguration이 붙여주는
+    // ObservationWebClientCustomizer(요청마다 span을 만들어 부모 span에 물어주는 역할)를 못 받는다.
+    // 그래서 ObservationRegistry를 직접 주입받아 빌더에 달아준다.
+    @Autowired
+    private lateinit var observationRegistry: ObservationRegistry
     @Bean
     open fun objectMapper(): ObjectMapper {
         return jacksonObjectMapper().apply {
@@ -35,6 +44,7 @@ open class ApiClientConfig(
     @Bean
     open fun webClientBuilder(): WebClient.Builder {
         return WebClient.builder()
+                .observationRegistry(observationRegistry)
                 .filter(kbankHeaderPropagationFilter()
                 )
     }

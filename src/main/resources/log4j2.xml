@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN">
+    <Properties>
+        <!-- Micrometer Tracing(otel bridge)이 span 시작/스코프 전환 시 MDC에 traceId/spanId를 심어줌.
+             span이 없는 컨텍스트(배치, 스케줄러 등)에서는 키 자체가 없어서 %X{key}가 빈 문자열로 찍힘.
+             주의: %X{key:-default} 는 Logback 문법이고 Log4j2는 지원 안 함 - 붙이면 "key:-default"를
+             통째로 리터럴 키 이름으로 취급해서 항상 빈 값이 찍히는 버그가 남 (실제로 겪었음). -->
+        <Property name="LOG_PATTERN">
+            %d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] traceId=%X{traceId} spanId=%X{spanId} %c{1.} - %msg%n%throwable
+        </Property>
+    </Properties>
+
+    <Appenders>
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout pattern="${LOG_PATTERN}"/>
+        </Console>
+    </Appenders>
+
+    <Loggers>
+        <Root level="INFO">
+            <AppenderRef ref="Console"/>
+        </Root>
+    </Loggers>
+</Configuration>
